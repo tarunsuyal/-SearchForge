@@ -1,0 +1,45 @@
+name: searchforge
+x-worker: &worker
+  image: searchforge-local:1
+  environment:
+    ROLE: worker
+  restart: unless-stopped
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: forge
+      MYSQL_USER: forge
+      MYSQL_PASSWORD: ${DB_PASSWORD:?run setup}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    volumes: ["catalog:/var/lib/mysql"]
+    healthcheck:
+      test: ["CMD-SHELL","mysql -h127.0.0.1 -uforge -p\"$$MYSQL_PASSWORD\" forge -e 'SELECT 1' >/dev/null 2>&1"]
+      interval: 5s
+      timeout: 4s
+      retries: 40
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server","--maxmemory","64mb","--maxmemory-policy","allkeys-lru"]
+  alpha: *worker
+  alpha-copy: *worker
+  beta: *worker
+  beta-copy: *worker
+  app:
+    image: searchforge-local:1
+    build: .
+    ports: ["127.0.0.1:${WEB_PORT:-8090}:8090"]
+    environment:
+      DB_URL: jdbc:mysql://db:3306/forge?sslMode=REQUIRED
+      DB_PASSWORD: ${DB_PASSWORD}
+      REDIS_HOST: redis
+      NODES: "http://alpha:8090,http://alpha-copy:8090;http://beta:8090,http://beta-copy:8090"
+    depends_on:
+      db: {condition: service_healthy}
+      redis: {condition: service_started}
+      alpha: {condition: service_started}
+      beta: {condition: service_started}
+      alpha-copy: {condition: service_started}
+      beta-copy: {condition: service_started}
+volumes:
+  catalog:

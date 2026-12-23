@@ -1,0 +1,1 @@
+Quasar is our sample keyword. This document explains why index snapshots invalidate old query results.

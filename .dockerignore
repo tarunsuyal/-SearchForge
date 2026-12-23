@@ -1,0 +1,8 @@
+.env
+data/
+target/
+ui/node_modules/
+ui/app.js
+public/
+.idea/
+*.log
